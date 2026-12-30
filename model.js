@@ -127,11 +127,17 @@
   }
 
   // Only what is needed: 12x12 m stone base, stone pillars and a thatch roof whose two halves hold each other up.
-  // The pillars stand on a 10x10 m outline, one in the middle of each side. Two, under the eaves, are the fewest that hold.
+  // The pillars stand on a 10x10 m outline: 12 (four on every side, corners shared), 4 (one in the middle of each side)
+  // or 2 (under the eaves only, the fewest that hold).
   function shelterLayout(pillars) {
     const list = [], add = (...a) => list.push(piece(...a)), quarter = Math.PI / 2, grid = [-5, -3, -1, 1, 3, 5];
     for (const x of grid) for (const z of grid) add('stoneFloor', x, 0.5, z);
     for (const side of [-4.5, 4.5]) {
+      if (pillars === 12) {
+        for (const along of [-4.5, -2, 2, 4.5]) { add('stonePillar', side, 2, along); add('stoneWall1', side, 3.5, along); }
+        for (const along of [-2, 2]) { add('stonePillar', along, 2, side); add('stonePillar', along, 4, side); } // higher under the slope
+        continue;
+      }
       add('stonePillar', side, 2, 0); add('stoneWall1', side, 3.5, 0);
       if (pillars === 4) { add('stonePillar', 0, 2, side); add('stonePillar', 0, 4, side); add('stoneWall1', 0, 5.5, side); } // up to the ridge
     }

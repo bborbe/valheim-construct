@@ -55,22 +55,26 @@ test('the house is stable and needs no iron', () => {
 
 const near = (p, x, y, z) => assert.ok(Math.hypot(p.x - x, p.y - y, p.z - z) < 1e-6, `${p.x}, ${p.y}, ${p.z}`);
 
-test('the shelter holds with four and with two pillars, but not with one', () => {
-  for (const [pillars, stone] of [[4, 258], [2, 232]]) {
+test('the shelter holds with 12, 4 and 2 pillars, but not with one', () => {
+  for (const [pillars, stone] of [[12, 320], [4, 258], [2, 232]]) {
     const shelter = buildShelter(pillars);
     assert.equal(shelter.broken, 0);
     assert.deepEqual(shelter.cost, { Stone: stone, Wood: 72 });
   }
-  for (const { kind, x, y, z, hx, hy } of buildShelter(4).pieces.filter(p => p.kind === 'stoneWall1')) {
-    const underside = 6.4 - 0.1 - Math.max(0, Math.abs(x) - hx) / 2; // of the roof, at the pillar's inner edge
-    assert.ok(Math.abs(underside - (y + hy)) <= 0.5 && 6.4 - 0.1 - (Math.abs(x) + hx) / 2 <= y + hy + 0.1, `${kind} ${x},${z} misses the roof`);
+  const tops = [12, 4].flatMap(n => buildShelter(n).pieces).filter((p, i, all) => p.y > 1 && p.mat === 'stone' &&
+    !all.some(q => q.mat === 'stone' && q.x === p.x && q.z === p.z && q.y > p.y));
+  assert.equal(tops.length, 16);
+  for (const { kind, x, y, z, hx, hy } of tops) {
+    const underside = at => 6.4 - 0.1 - at / 2, top = y + hy; // the roof is lowest at the pillar's outer edge
+    assert.ok(top >= underside(Math.abs(x) + hx) - 0.1, `${kind} ${x},${z} does not reach the roof`);
+    assert.ok(top <= underside(Math.max(0, Math.abs(x) - hx)) + 0.1, `${kind} ${x},${z} sticks through the roof`);
   }
   const one = buildShelter(2).pieces.filter(p => !(p.x === 4.5 && ['stonePillar', 'stoneWall1'].includes(p.kind)));
   assert.ok(solve(one) > 0);
 });
 
 test('the shelter roof can be built piece by piece without scaffolding', () => {
-  for (const pillars of [4, 2]) {
+  for (const pillars of [12, 4, 2]) {
     const { pieces } = buildShelter(pillars);
     const built = pieces.filter(p => p.kind !== 'roof'), left = pieces.filter(p => p.kind === 'roof');
     while (left.length) {

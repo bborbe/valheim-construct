@@ -18,7 +18,7 @@
   <h1>Valheim Construct</h1>
   <label>Name<input type="text" id="name" value="Island house" maxlength="80"></label>
   <button id="save">Save file</button><button id="open">Open file</button><input type="file" id="file" accept=".json" hidden>
-  <label id="designs">Design <select id="design"><option value="house">house without iron<option value="shelter4">shelter, a pillar on each side<option value="shelter2">shelter, 2 pillars (minimum)<option value="tower">round tower</select></label>
+  <label id="designs">Design <select id="design"><option value="house">house without iron<option value="shelter12">shelter, 4 pillars on every side<option value="shelter4">shelter, a pillar on each side<option value="shelter2">shelter, 2 pillars (minimum)<option value="tower">round tower</select></label>
   <div id="sliders">
     <label>Diameter <span id="v-diameter"></span><input type="range" id="diameter" min="8" max="28" step="2" value="16"></label>
     <label>Height <span id="v-height"></span><input type="range" id="height" min="8" max="50" step="2" value="40"></label>
@@ -113,7 +113,7 @@ function show() {
 }
 function rebuild() {
   const design = $('design').value; $('sliders').hidden = design !== 'tower';
-  if (design !== 'tower') { current = design === 'house' ? T.buildHouse() : T.buildShelter(design === 'shelter2' ? 2 : 4); show(); return; }
+  if (design !== 'tower') { current = design === 'house' ? T.buildHouse() : T.buildShelter(+design.slice(7)); show(); return; }
   const auto = $('auto').checked; $('stone').disabled = auto;
   for (const k of ['diameter', 'height']) $('v-' + k).textContent = $(k).value + ' m';
   current = T.build({ diameter: +$('diameter').value, height: +$('height').value, stoneHeight: auto ? 'auto' : +$('stone').value,
