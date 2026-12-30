@@ -148,6 +148,34 @@
     return list;
   }
 
+  // As high as possible without iron or walls: 12 pillars, 12 m of stone below and logs above, since wood on strong stone
+  // starts again at its own maximum. Six logs per pillar are the limit under a roof, five leave more margin.
+  function hallLayout(logs) {
+    const list = [], add = (...a) => list.push(piece(...a)), quarter = Math.PI / 2, grid = [-5, -3, -1, 1, 3, 5];
+    for (const x of grid) for (const z of grid) add('stoneFloor', x, 0.5, z);
+    const column = (x, z, y) => {
+      for (let i = 0; i < 6; i++, y += 2) add('stonePillar', x, y + 1, z);
+      for (let i = 0; i < logs; i++, y += 2) add('corePole', x, y + 1, z);
+    };
+    for (const side of [-4.5, 4.5]) {
+      for (const z of [-4.5, -2, 2, 4.5]) column(side, z, 1);
+      for (const x of [-2.4, 2.4]) { add('stoneWall1', x, 1.5, side); column(x, side, 2); } // 1 m higher, under the slope
+    }
+    const eaves = 13 + 2 * logs;
+    for (const level of [9, 17, eaves]) {
+      for (const z of [-2, 2]) for (let x = -4; x <= 4; x += 2) add('coreBeam', x, level - 0.4, z);
+      for (let x = -3; x <= 3; x += 2) for (let z = -3; z <= 3; z += 2) {
+        if (x !== 1 || z !== -3) add('floor', x, level - 0.1, z); // the gap is the hatch for stairs
+      }
+    }
+    for (const z of grid) for (const x of [5, 3, 1]) {
+      const y = eaves + 2.4 - x / 2;
+      add('roof', x, y, z, quarter); add('roof', -x, y, z, -quarter);
+    }
+    return list;
+  }
+
+  const buildHall = logs => finished(hallLayout(logs));
   const buildHouse = () => finished(houseLayout());
   const buildShelter = pillars => finished(shelterLayout(pillars));
 
@@ -329,5 +357,5 @@
     return Object.assign({ name: String(f.name || 'building'), pieces, broken }, totals(pieces));
   }
 
-  root.ValheimTower = { MATERIALS, KINDS, piece, solve, build, buildHouse, buildShelter, totals, raycast, place, same, toFile, fromFile };
+  root.ValheimTower = { MATERIALS, KINDS, piece, solve, build, buildHouse, buildShelter, buildHall, totals, raycast, place, same, toFile, fromFile };
 })(typeof window === 'undefined' ? globalThis : window);

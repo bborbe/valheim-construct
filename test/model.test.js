@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 require('../model.js');
-const { MATERIALS, KINDS, piece, solve, build, buildHouse, buildShelter, raycast, place, same, toFile, fromFile } = globalThis.ValheimTower;
+const { MATERIALS, KINDS, piece, solve, build, buildHouse, buildShelter, buildHall, raycast, place, same, toFile, fromFile } = globalThis.ValheimTower;
 
 function columnHeight(kind) {
   const h = KINDS[kind].size[1];
@@ -83,6 +83,16 @@ test('the shelter roof can be built piece by piece without scaffolding', () => {
       built.push(...left.splice(next, 1));
     }
   }
+});
+
+test('the pillar tower needs no iron or walls, and one more log per pillar is too high', () => {
+  for (const logs of [5, 6]) {
+    const hall = buildHall(logs);
+    assert.equal(hall.broken, 0);
+    assert.equal(hall.cost.Iron, undefined);
+    assert.ok(hall.pieces.every(p => !['stoneWall4', 'stoneWall2', 'woodWall', 'woodHalf'].includes(p.kind)));
+  }
+  assert.ok(buildHall(7).broken > 0);
 });
 
 test('a stone tile spans a gap only between two supported sides', () => {

@@ -18,7 +18,7 @@
   <h1>Valheim Construct</h1>
   <label>Name<input type="text" id="name" value="Island house" maxlength="80"></label>
   <button id="save">Save file</button><button id="open">Open file</button><input type="file" id="file" accept=".json" hidden>
-  <label id="designs">Design <select id="design"><option value="house">house without iron<option value="shelter12">shelter, 4 pillars on every side<option value="shelter4">shelter, a pillar on each side<option value="shelter2">shelter, 2 pillars (minimum)<option value="tower">round tower</select></label>
+  <label id="designs">Design <select id="design"><option value="house">house without iron<option value="shelter12">shelter, 4 pillars on every side<option value="shelter4">shelter, a pillar on each side<option value="shelter2">shelter, 2 pillars (minimum)<option value="hall6">pillar tower, 27.5 m (maximum)<option value="hall5">pillar tower, 25.5 m (sturdier)<option value="tower">round tower</select></label>
   <div id="sliders">
     <label>Diameter <span id="v-diameter"></span><input type="range" id="diameter" min="8" max="28" step="2" value="16"></label>
     <label>Height <span id="v-height"></span><input type="range" id="height" min="8" max="50" step="2" value="40"></label>
@@ -113,7 +113,10 @@ function show() {
 }
 function rebuild() {
   const design = $('design').value; $('sliders').hidden = design !== 'tower';
-  if (design !== 'tower') { current = design === 'house' ? T.buildHouse() : T.buildShelter(+design.slice(7)); show(); return; }
+  if (design !== 'tower') {
+    current = design === 'house' ? T.buildHouse() : design.startsWith('hall') ? T.buildHall(+design.slice(4)) : T.buildShelter(+design.slice(7));
+    show(); return;
+  }
   const auto = $('auto').checked; $('stone').disabled = auto;
   for (const k of ['diameter', 'height']) $('v-' + k).textContent = $(k).value + ' m';
   current = T.build({ diameter: +$('diameter').value, height: +$('height').value, stoneHeight: auto ? 'auto' : +$('stone').value,
@@ -123,8 +126,9 @@ function rebuild() {
 }
 function setLoaded(on) { loaded = on; $('sliders').hidden = $('designs').hidden = on; $('back').hidden = !on; }
 $('design').addEventListener('input', () => {
-  const design = $('design').value; $('name').value = design === 'tower' ? 'Island tower' : design === 'house' ? 'Island house' : 'Island shelter';
-  Object.assign(cam, design !== 'tower' ? { dist: 38, y: 6 } : { dist: 75, y: 18 }); rebuild(); });
+  const design = $('design').value; $('name').value = design === 'tower' ? 'Island tower' : design === 'house' ? 'Island house' :
+    design.startsWith('hall') ? 'Island pillar tower' : 'Island shelter';
+  Object.assign(cam, design === 'tower' ? { dist: 75, y: 18 } : design.startsWith('hall') ? { dist: 60, y: 13 } : { dist: 38, y: 6 }); rebuild(); });
 let timer; for (const id of ['diameter', 'height', 'auto', 'stone', 'floorEvery', 'iron', 'windows'])
   $(id).addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(rebuild, 60); });
 for (const id of ['mode', 'cut', 'half']) $(id).addEventListener('input', refresh);
