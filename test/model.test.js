@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 require('../model.js');
-const { MATERIALS, KINDS, piece, solve, build, buildHouse, toFile, fromFile } = globalThis.ValheimTower;
+const { MATERIALS, KINDS, piece, solve, build, buildHouse, raycast, place, same, toFile, fromFile } = globalThis.ValheimTower;
 
 function columnHeight(kind) {
   const h = KINDS[kind].size[1];
@@ -49,6 +49,35 @@ test('the house is stable and needs no iron', () => {
   const walls = house.pieces.filter(p => p.kind === 'stoneWall4' && p.yaw === 0);
   assert.equal(width, 12);
   assert.equal(Math.max(...walls.map(p => p.x + p.hx)) - Math.min(...walls.map(p => p.x - p.hx)), 10);
+});
+
+const near = (p, x, y, z) => assert.ok(Math.hypot(p.x - x, p.y - y, p.z - z) < 1e-6, `${p.x}, ${p.y}, ${p.z}`);
+
+test('a ray finds the nearest face, or the ground', () => {
+  const wall = piece('stoneWall4', 0, 1, 0, 0), behind = piece('stoneWall4', 0, 1, -3, 0);
+  const hit = raycast([behind, wall], [0, 1, 10], [0, 0, -1]);
+  assert.equal(hit.piece, wall);
+  assert.deepEqual([hit.axis, hit.sign, hit.z], [2, 1, 0.5]);
+  assert.equal(raycast([wall], [9, 5, 0], [0, -1, 0]).piece, null);
+  assert.equal(raycast([wall], [9, 5, 0], [0, 1, 0]), null);
+});
+
+test('pieces are placed on the ground, on top and beside others', () => {
+  near(place('stoneFloor', raycast([], [1.1, 9, 0.9], [0, -1, 0]), 0), 1, 0.5, 1);
+  const wall = piece('stoneWall4', 1, 1, 1, 0);
+  near(place('stoneWall4', raycast([wall], [1.1, 9, 1.1], [0, -1, 0]), 0), 1, 3, 1);
+  const beside = place('stoneWall4', raycast([wall], [9, 1.1, 1.1], [-1, 0, 0]), 0);
+  near(beside, 5, 1, 1);
+  assert.equal(solve([wall, beside]), 0);
+});
+
+test('placing against a turned piece follows its direction', () => {
+  const wall = piece('stoneWall4', 3, 1, 2, Math.PI / 6);
+  const p = place('stoneWall4', raycast([wall], [3, 9, 2], [0, -1, 0]), 4);
+  near(p, 3, 3, 2);
+  assert.ok(Math.abs(p.yaw - (Math.PI / 6 + Math.PI / 2)) < 1e-9);
+  assert.ok(same(p, piece('stoneWall4', 3, 3, 2, p.yaw + 2 * Math.PI)));
+  assert.ok(!same(p, wall));
 });
 
 test('a building survives saving and opening', () => {

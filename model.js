@@ -239,6 +239,44 @@
     return { cost, count };
   }
 
+  // First thing a ray hits: { piece, x, y, z, axis, sign }. Axis and sign name the face in the piece's own frame.
+  // The ground (y = 0) is returned with piece null.
+  function raycast(pieces, eye, dir) {
+    let near = dir[1] < 0 ? -eye[1] / dir[1] : Infinity, hit = Number.isFinite(near) ? { piece: null, axis: 1, sign: 1 } : null;
+    for (const p of pieces) {
+      const ox = eye[0] - p.x, oy = eye[1] - p.y, oz = eye[2] - p.z;
+      const o = [ox * p.c + oz * p.s, oy, -ox * p.s + oz * p.c];
+      const d = [dir[0] * p.c + dir[2] * p.s, dir[1], -dir[0] * p.s + dir[2] * p.c], h = [p.hx, p.hy, p.hz];
+      let lo = 0, hi = near, axis = -1;
+      for (let i = 0; i < 3; i++) {
+        if (Math.abs(d[i]) < 1e-9) { if (Math.abs(o[i]) > h[i]) hi = -1; continue; }
+        const enter = (-Math.sign(d[i]) * h[i] - o[i]) / d[i], leave = (Math.sign(d[i]) * h[i] - o[i]) / d[i];
+        if (enter > lo) { lo = enter; axis = i; }
+        hi = Math.min(hi, leave);
+      }
+      if (axis >= 0 && lo < hi) { near = lo; hit = { piece: p, axis, sign: -Math.sign(d[axis]) }; }
+    }
+    return hit && Object.assign(hit, { x: eye[0] + dir[0] * near, y: eye[1] + dir[1] * near, z: eye[2] + dir[2] * near });
+  }
+
+  // New piece against the face that was hit, on a 0.5 m grid of the hit piece. `turn` counts 22.5 degree steps.
+  function place(kind, hit, turn) {
+    const b = hit.piece || { x: 0, y: 0, z: 0, c: 1, s: 0, yaw: 0, hx: 0, hy: 0, hz: 0 };
+    const p = piece(kind, 0, 0, 0, b.yaw + turn * Math.PI / 8), rel = turn * Math.PI / 8;
+    const c = Math.abs(Math.cos(rel)), s = Math.abs(Math.sin(rel));
+    const reach = [c * p.hx + s * p.hz, p.hy, s * p.hx + c * p.hz], size = [b.hx, b.hy, b.hz];
+    const dx = hit.x - b.x, dz = hit.z - b.z, local = [dx * b.c + dz * b.s, hit.y - b.y, -dx * b.s + dz * b.c];
+    const snap = v => Math.round(v * 2) / 2;
+    const at = local.map((v, i) => i === hit.axis ? hit.sign * (size[i] + reach[i])
+      : i === 1 ? snap(v - p.hy + b.hy) - b.hy + p.hy : snap(v));
+    p.x = b.x + at[0] * b.c - at[2] * b.s; p.z = b.z + at[0] * b.s + at[2] * b.c;
+    p.y = Math.max(p.hy, b.y + at[1]); // never below the ground
+    return p;
+  }
+
+  const same = (a, b) => a.kind === b.kind && Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.01 &&
+    Math.abs(Math.sin((a.yaw - b.yaw) / 2)) < 0.01;
+
   // Building file: JSON. Each piece is [kind, x, y, z, turn]: centre in metres (y is up, ground is 0), turn in degrees.
   function toFile(name, pieces, options) {
     const n = v => Math.round(v * 1000) / 1000;
@@ -263,5 +301,5 @@
     return Object.assign({ name: String(f.name || 'building'), pieces, broken }, totals(pieces));
   }
 
-  root.ValheimTower = { MATERIALS, KINDS, piece, solve, build, buildHouse, toFile, fromFile };
+  root.ValheimTower = { MATERIALS, KINDS, piece, solve, build, buildHouse, totals, raycast, place, same, toFile, fromFile };
 })(typeof window === 'undefined' ? globalThis : window);
