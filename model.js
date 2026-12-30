@@ -95,7 +95,7 @@
       }
     }
     for (const z of [-2, 2]) {
-      for (let y = base + 1; y < eaves + 2; y += 2) add('corePole', 0, y, z); // two posts up to the ridge
+      for (let y = upper + 1; y < eaves + 2; y += 2) add('corePole', 0, y, z); // posts to the ridge, none in the stone room
       for (let x = -3; x <= 3; x += 2) add('coreBeam', x, upper - 0.4, z);
     }
     for (let x = -3; x <= 3; x += 2) for (let z = -3; z <= 3; z += 2) {

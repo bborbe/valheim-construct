@@ -44,6 +44,7 @@ test('the house is stable and needs no iron', () => {
   const house = buildHouse();
   assert.equal(house.broken, 0);
   assert.equal(house.cost.Iron, undefined);
+  assert.ok(house.pieces.filter(p => p.kind === 'corePole').every(p => p.y > 5), 'no posts in the stone room');
   const base = house.pieces.filter(p => p.kind === 'stoneFloor');
   const width = Math.max(...base.map(p => p.x + p.hx)) - Math.min(...base.map(p => p.x - p.hx));
   const walls = house.pieces.filter(p => p.kind === 'stoneWall4' && p.yaw === 0);
