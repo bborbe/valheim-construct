@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 require('../model.js');
-const { MATERIALS, KINDS, piece, solve, build, buildHouse, buildShelter, buildHall, raycast, place, same, toFile, fromFile, pack, unpack } = globalThis.ValheimTower;
+const { MATERIALS, KINDS, piece, solve, build, buildHouse, buildHall, raycast, place, same, toFile, fromFile, pack, unpack } = globalThis.ValheimTower;
 
 function columnHeight(kind) {
   const h = KINDS[kind].size[1];
@@ -54,36 +54,6 @@ test('the house is stable and needs no iron', () => {
 });
 
 const near = (p, x, y, z) => assert.ok(Math.hypot(p.x - x, p.y - y, p.z - z) < 1e-6, `${p.x}, ${p.y}, ${p.z}`);
-
-test('the shelter holds with 12, 4 and 2 pillars, but not with one', () => {
-  for (const [pillars, stone] of [[12, 320], [4, 258], [2, 232]]) {
-    const shelter = buildShelter(pillars);
-    assert.equal(shelter.broken, 0);
-    assert.deepEqual(shelter.cost, { Stone: stone, Wood: 72 });
-  }
-  const tops = [12, 4].flatMap(n => buildShelter(n).pieces).filter((p, i, all) => p.y > 1 && p.mat === 'stone' &&
-    !all.some(q => q.mat === 'stone' && q.x === p.x && q.z === p.z && q.y > p.y));
-  assert.equal(tops.length, 16);
-  for (const { kind, x, y, z, hx, hy } of tops) {
-    const underside = at => 6.4 - 0.1 - at / 2, top = y + hy; // the roof is lowest at the pillar's outer edge
-    assert.ok(top >= underside(Math.abs(x) + hx) - 0.1, `${kind} ${x},${z} does not reach the roof`);
-    assert.ok(top <= underside(Math.max(0, Math.abs(x) - hx)) + 0.1, `${kind} ${x},${z} sticks through the roof`);
-  }
-  const one = buildShelter(2).pieces.filter(p => !(p.x === 4.5 && ['stonePillar', 'stoneWall1'].includes(p.kind)));
-  assert.ok(solve(one) > 0);
-});
-
-test('the shelter roof can be built piece by piece without scaffolding', () => {
-  for (const pillars of [12, 4, 2]) {
-    const { pieces } = buildShelter(pillars);
-    const built = pieces.filter(p => p.kind !== 'roof'), left = pieces.filter(p => p.kind === 'roof');
-    while (left.length) {
-      const next = left.findIndex(p => solve([...built, p]) === 0);
-      assert.ok(next >= 0, `${pillars} pillars: ${left.length} roof pieces cannot be placed`);
-      built.push(...left.splice(next, 1));
-    }
-  }
-});
 
 test('the pillar tower needs no iron or walls, and one more log per pillar is too high', () => {
   for (const logs of [5, 6]) {
@@ -158,7 +128,7 @@ test('every example building survives being shared in a link', async () => {
 });
 
 test('damaged or oversized links are refused', async () => {
-  const good = await pack(buildShelter(2).pieces);
+  const good = await pack(buildHouse().pieces);
   const deflate = async s => Buffer.from(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()).toString('base64url');
   for (const text of ['', '%%%', good.slice(0, -20), await deflate('[["foo",0,0,0,0]]'), await deflate('[' + ' '.repeat(3e6) + ']')]) {
     await assert.rejects(unpack(text));
