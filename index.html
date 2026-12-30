@@ -48,7 +48,7 @@
 'use strict';
 const $ = id => document.getElementById(id), T = window.ValheimTower;
 const gl = $('c').getContext('webgl2', { antialias: true });
-if (!gl) $('state').textContent = 'This browser has no WebGL 2.';
+if (!gl) { $('state').className = 'bad'; $('state').textContent = 'This browser has no WebGL 2, so the model cannot be shown.'; throw new Error('no WebGL 2'); }
 const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
   if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
 const prog = gl.createProgram();
@@ -172,7 +172,7 @@ function pick(mx, my) {
 }
 
 // --- editor: every change works on the current building, whatever design or file it came from ---
-let turn = 0, undo = [], dirty = false, press = null, mouse = null;
+let turn = 0, undo = [], dirty = false, press = null, mouse = null, hoverQueued = false;
 const editing = () => $('edit').checked;
 function change(pieces) {
   undo.push(current); if (undo.length > 100) undo.shift();
@@ -231,7 +231,7 @@ $('c').addEventListener('pointermove', e => {
       cam.x -= r[0] * e.movementX * s; cam.z -= r[2] * e.movementX * s; cam.y += u[1] * e.movementY * s; }
     else { cam.yaw -= e.movementX * .006; cam.pitch = Math.max(-.1, Math.min(1.5, cam.pitch + e.movementY * .006)); }
     requestAnimationFrame(draw); return; }
-  hover();
+  if (!hoverQueued) { hoverQueued = true; requestAnimationFrame(() => { hoverQueued = false; hover(); }); } // once per frame
 });
 $('c').addEventListener('pointerleave', () => { mouse = null; if (current) hover(); });
 $('c').addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(5, Math.min(250, cam.dist * Math.exp(e.deltaY * .001))); draw(); }, { passive: false });

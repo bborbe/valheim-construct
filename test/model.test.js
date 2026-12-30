@@ -142,7 +142,7 @@ test('a building survives saving and opening', () => {
 test('bad files are refused', () => {
   const file = f => JSON.stringify({ format: 'valheim-building', version: 1, ...f });
   for (const text of ['nope', '{}', file({ version: 2 }), file({ pieces: [] }), file({ pieces: [['foo', 0, 0, 0, 0]] }),
-    file({ pieces: [['floor', 0, null, 0, 0]] })]) assert.throws(() => fromFile(text));
+    file({ pieces: [['floor', 0, null, 0, 0]] }), file({ pieces: [[['floor'], 0, 0, 0, 0]] })]) assert.throws(() => fromFile(text));
 });
 
 test('every example building opens and is stable', () => {

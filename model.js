@@ -348,7 +348,7 @@
     if (f.version !== 1) throw new Error('unsupported version ' + f.version);
     if (!Array.isArray(f.pieces) || !f.pieces.length || f.pieces.length > 20000) throw new Error('needs 1 to 20000 pieces');
     const pieces = f.pieces.map((row, i) => {
-      const ok = Array.isArray(row) && row.length === 5 && Object.hasOwn(KINDS, row[0]) &&
+      const ok = Array.isArray(row) && row.length === 5 && typeof row[0] === 'string' && Object.hasOwn(KINDS, row[0]) &&
         row.slice(1).every(v => Number.isFinite(v) && Math.abs(v) <= 1000);
       if (!ok) throw new Error('piece ' + (i + 1) + ' is invalid: ' + JSON.stringify(row));
       return piece(row[0], row[1], row[2], row[3], row[4] * Math.PI / 180);
