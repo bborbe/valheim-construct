@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 require('../model.js');
-const { MATERIALS, KINDS, piece, solve, build, buildHouse, buildShelter, buildHall, raycast, place, same, toFile, fromFile } = globalThis.ValheimTower;
+const { MATERIALS, KINDS, piece, solve, build, buildHouse, buildShelter, buildHall, raycast, place, same, toFile, fromFile, pack, unpack } = globalThis.ValheimTower;
 
 function columnHeight(kind) {
   const h = KINDS[kind].size[1];
@@ -143,6 +143,26 @@ test('bad files are refused', () => {
   const file = f => JSON.stringify({ format: 'valheim-building', version: 1, ...f });
   for (const text of ['nope', '{}', file({ version: 2 }), file({ pieces: [] }), file({ pieces: [['foo', 0, 0, 0, 0]] }),
     file({ pieces: [['floor', 0, null, 0, 0]] }), file({ pieces: [[['floor'], 0, 0, 0, 0]] })]) assert.throws(() => fromFile(text));
+});
+
+test('every example building survives being shared in a link', async () => {
+  const dir = path.join(__dirname, '../buildings');
+  for (const name of fs.readdirSync(dir)) {
+    const building = fromFile(fs.readFileSync(path.join(dir, name), 'utf8')), text = await pack(building.pieces);
+    assert.match(text, /^[\w-]+$/);
+    assert.ok(text.length < 8000, `${name} needs ${text.length} characters`);
+    const opened = await unpack(text);
+    assert.equal(toFile('', opened.pieces), toFile('', building.pieces));
+    assert.equal(opened.broken, 0);
+  }
+});
+
+test('damaged or oversized links are refused', async () => {
+  const good = await pack(buildShelter(2).pieces);
+  const deflate = async s => Buffer.from(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()).toString('base64url');
+  for (const text of ['', '%%%', good.slice(0, -20), await deflate('[["foo",0,0,0,0]]'), await deflate('[' + ' '.repeat(3e6) + ']')]) {
+    await assert.rejects(unpack(text));
+  }
 });
 
 test('every example building opens and is stable', () => {

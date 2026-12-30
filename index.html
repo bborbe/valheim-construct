@@ -19,7 +19,7 @@
 <div id="panel">
   <h1>Valheim Construct</h1>
   <label>Name<input type="text" id="name" value="Island house" maxlength="80"></label>
-  <button id="save">Save file</button><button id="open">Open file</button><input type="file" id="file" accept=".json" hidden>
+  <button id="link">Copy link</button><button id="save">Save file</button><button id="open">Open file</button><input type="file" id="file" accept=".json" hidden>
   <label id="designs">Design <select id="design"><option value="house">house without iron<option value="shelter12">shelter, 4 pillars on every side<option value="shelter4">shelter, a pillar on each side<option value="shelter2">shelter, 2 pillars (minimum)<option value="hall6">pillar tower, 27.5 m (maximum)<option value="hall5">pillar tower, 25.5 m (sturdier)<option value="tower">round tower</select></label>
   <div id="sliders">
     <label>Diameter <span id="v-diameter"></span><input type="range" id="diameter" min="8" max="28" step="2" value="16"></label>
@@ -111,7 +111,7 @@ function show() {
   const c = current; $('state').className = c.broken ? 'bad' : '';
   $('state').textContent = c.broken ? `${c.broken} of ${c.pieces.length} pieces would break (red)`
     : `Stable: ${c.pieces.length} pieces` + (loaded || !c.options ? '' : `, stone up to ${c.stoneHeight} m`);
-  rows('cost', c.cost); rows('count', c.count); refresh();
+  rows('cost', c.cost); rows('count', c.count); refresh(); shareSoon();
 }
 function rebuild() {
   const design = $('design').value; $('sliders').hidden = design !== 'tower';
@@ -127,13 +127,16 @@ function rebuild() {
   $('v-stone').textContent = current.stoneHeight + ' m'; show();
 }
 function setLoaded(on) { loaded = on; $('sliders').hidden = $('designs').hidden = on; $('back').hidden = !on; }
-$('design').addEventListener('input', () => {
+function designDefaults() {
   const design = $('design').value; $('name').value = design === 'tower' ? 'Island tower' : design === 'house' ? 'Island house' :
     design.startsWith('hall') ? 'Island pillar tower' : 'Island shelter';
-  Object.assign(cam, design === 'tower' ? { dist: 75, y: 18 } : design.startsWith('hall') ? { dist: 60, y: 13 } : { dist: 38, y: 6 }); rebuild(); });
+  Object.assign(cam, design === 'tower' ? { dist: 75, y: 18 } : design.startsWith('hall') ? { dist: 60, y: 13 } : { dist: 38, y: 6 });
+}
+$('design').addEventListener('input', () => { designDefaults(); rebuild(); });
 let timer; for (const id of ['diameter', 'height', 'auto', 'stone', 'floorEvery', 'iron', 'windows'])
   $(id).addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(rebuild, 60); });
-for (const id of ['mode', 'cut', 'half']) $(id).addEventListener('input', refresh);
+for (const id of ['mode', 'cut', 'half']) $(id).addEventListener('input', () => { refresh(); shareSoon(); });
+$('name').addEventListener('input', shareSoon);
 $('back').onclick = () => { if (!keepEdits()) return; dirty = false; undo = []; setLoaded(false); rebuild(); };
 $('save').onclick = () => {
   if (!current.pieces.length) { $('state').textContent = 'Nothing to save yet: place a piece first.'; return; }
@@ -144,7 +147,7 @@ $('save').onclick = () => {
 };
 async function openFile(f) {
   if (!f || !keepEdits()) return;
-  try { const b = T.fromFile(await f.text()); current = b; undo = []; dirty = false; $('name').value = b.name; setLoaded(true); show(); }
+  try { const b = T.fromFile(await f.text()); current = b; undo = []; dirty = false; $('name').value = b.name.slice(0, 80); setLoaded(true); show(); }
   catch (e) { $('state').className = 'bad'; $('state').textContent = `Cannot open ${f.name}: ${e.message}`; }
 }
 $('open').onclick = () => $('file').click();
@@ -187,6 +190,7 @@ function stepBack() {
   current = undo.pop(); T.solve(current.pieces); dirty = true; show(); hover();
 }
 function hover() {
+  if (!current) return; // a link is still being unpacked
   const tip = $('tip'), hit = mouse && pick(mouse.x, mouse.y); ghost = null; tip.style.display = 'none';
   if (hit && editing() && $('tool').value === 'place') ghost = T.place($('kind').value, hit, turn);
   else if (hit && hit.piece) {
@@ -238,5 +242,57 @@ $('c').addEventListener('pointermove', e => {
 $('c').addEventListener('pointerleave', () => { mouse = null; if (current) hover(); });
 $('c').addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(5, Math.min(250, cam.dist * Math.exp(e.deltaY * .001))); draw(); }, { passive: false });
 addEventListener('resize', draw);
-rebuild();
+
+// --- the address after # holds every setting of the panel, so copying it shares the building ---
+const SETTINGS = { design: 'design', name: 'name', diameter: 'diameter', height: 'height', auto: 'auto', stone: 'stone',
+  floors: 'floorEvery', iron: 'iron', windows: 'windows', colour: 'mode', cut: 'cut', open: 'half' };
+const TOWER_ONLY = ['diameter', 'height', 'auto', 'stone', 'floors', 'iron', 'windows'];
+const read = id => $(id).type === 'checkbox' ? ($(id).checked ? '1' : '0') : $(id).value;
+function write(id, value) { // ignores values the control does not offer
+  const e = $(id);
+  if (e.type === 'checkbox') { if (value === '0' || value === '1') e.checked = value === '1'; }
+  else if (e.type === 'range') { if (value.trim() && Number.isFinite(+value)) e.value = value; }
+  else if (e.tagName === 'SELECT') { if ([...e.options].some(o => o.value === value)) e.value = value; }
+  else e.value = value.slice(0, 80);
+}
+const DEFAULTS = Object.fromEntries(Object.entries(SETTINGS).map(([key, id]) => [key, read(id)]));
+let shareTimer, shareCount = 0;
+async function shareHash() {
+  const q = new URLSearchParams();
+  for (const [key, id] of Object.entries(SETTINGS)) {
+    if (TOWER_ONLY.includes(key) && $('design').value !== 'tower') continue;
+    if (key === 'stone' && $('auto').checked) continue; // follows from the height
+    if (key === 'design' || key === 'name' || read(id) !== DEFAULTS[key]) q.set(key, read(id));
+  }
+  if (loaded && current.pieces.length) q.set('pieces', await T.pack(current.pieces));
+  return '#' + q;
+}
+async function share() {
+  clearTimeout(shareTimer);
+  const count = ++shareCount, hash = await shareHash();
+  if (count === shareCount) history.replaceState(null, '', hash); // a newer change wins
+  return hash;
+}
+function shareSoon() { clearTimeout(shareTimer); shareTimer = setTimeout(share, 400); }
+async function openLink() {
+  const q = new URLSearchParams(location.hash.slice(1)); let problem = '';
+  for (const [key, id] of Object.entries(SETTINGS)) if (key !== 'name') write(id, DEFAULTS[key]);
+  for (const [key, id] of Object.entries(SETTINGS)) if (key !== 'name' && q.has(key)) write(id, q.get(key));
+  designDefaults(); undo = []; dirty = false; setLoaded(false);
+  if (q.has('pieces')) {
+    try { const b = await T.unpack(q.get('pieces')); current = b; setLoaded(true); }
+    catch (e) { problem = 'The building in this link is damaged, so a standard design is shown.'; }
+  }
+  if (q.has('name') && !problem) write('name', q.get('name'));
+  if (loaded) show(); else rebuild();
+  if (problem) { $('state').className = 'bad'; $('state').textContent = problem; }
+}
+$('link').onclick = async () => {
+  const hash = await share(), page = location.protocol === 'file:' ? 'https://bborbe.github.io/valheim-construct/' : location.href.split('#')[0];
+  try { await navigator.clipboard.writeText(page + hash); $('link').textContent = 'Copied'; }
+  catch (e) { prompt('Copy this link:', page + hash); }
+  setTimeout(() => { $('link').textContent = 'Copy link'; }, 1500);
+};
+addEventListener('hashchange', () => { if (keepEdits()) openLink(); else shareSoon(); });
+openLink();
 </script></html>
