@@ -8,9 +8,10 @@ Open `index.html` in a browser (`make open`). No server, install or internet con
 
 - Change the tower with the sliders. The 3D model, stability and materials update at once.
 - Drag to turn, wheel to zoom, right-drag to move, hover to see a piece's support value.
+- Tick **Edit pieces** to build freely, starting from a design, a file or **Clear all**. Click places a piece against the one under the mouse, right-click removes one, `R` turns by 22.5 degrees, Cmd/Ctrl+Z undoes. Pieces that would break turn red.
 - **Save file** downloads the building. **Open file**, or dropping a file on the page, loads one.
 
-The sliders design round towers only. The file format holds any building.
+Two designs are built in: a house without iron (12x12 m stone base, 10x10 m walls) and a round tower with sliders. The file format holds any building.
 
 ## Building file
 
@@ -47,8 +48,10 @@ Taken from `WearNTear.UpdateSupport` and `GetMaterialProperties` of the installe
 
 ## Limits
 
+- Only the finished building is checked, not the order of building it. A stone ceiling tile that rests on nothing below holds only once both sides are in place, so put a temporary pillar under it.
 - Pieces are plain boxes, and contact is a 0.1 m tolerance. Not yet checked against a building in the game.
-- No stairs, roofs or uneven ground.
+- No stairs, doors or uneven ground. Roof pieces are drawn sloped, but their support uses the box around them.
+- Stone floors are taken as 1 m thick. Costs of the thatch roof and the 2x1 wood wall are assumptions.
 - Recipe costs come from community databases. The core wood cost of the 2 m log pole and beam is an assumption.
 
 ## Develop
