@@ -1,0 +1,56 @@
+# Valheim Construct
+
+Design a Valheim building in the browser, see where it would collapse, and get the shopping list before spending the iron.
+
+## Use
+
+Open `index.html` in a browser (`make open`). No server, install or internet connection is needed.
+
+- Change the tower with the sliders. The 3D model, stability and materials update at once.
+- Drag to turn, wheel to zoom, right-drag to move, hover to see a piece's support value.
+- **Save file** downloads the building. **Open file**, or dropping a file on the page, loads one.
+
+The sliders design round towers only. The file format holds any building.
+
+## Building file
+
+`<name>.valheim.json`, examples in `buildings/`:
+
+```json
+{
+  "format": "valheim-building",
+  "version": 1,
+  "name": "Island tower",
+  "pieces": [
+    ["ironPole", 7.464, 1, -2, 90]
+  ]
+}
+```
+
+A piece is `[kind, x, y, z, turn]`: its centre in metres, with `y` up and the ground at 0, and its turn in degrees. The kinds are listed in `KINDS` in `model.js`. An optional `tower` object records the slider settings that produced the file.
+
+## Support rules
+
+Taken from `WearNTear.UpdateSupport` and `GetMaterialProperties` of the installed game, December 2026:
+
+- A piece touching the ground has its material's maximum support.
+- Otherwise it gets the best value a touching piece offers: `support * (1 - loss * distance)`, where distance is between the two centres plus 0.1 m. The loss blends from sideways to upward with the angle.
+- Two supports 100 degrees or more apart are averaged, using the upward loss only.
+- Below its material's minimum a piece breaks. Weight does not matter.
+
+| Material | Max | Min | Loss up per m | Loss sideways per m |
+|---|---|---|---|---|
+| Wood | 100 | 10 | 1/8 | 1/5 |
+| Core wood | 140 | 10 | 1/10 | 1/6 |
+| Stone | 1000 | 100 | 1/8 | 1 |
+| Iron-reinforced wood | 1500 | 20 | 1/13 | 1/13 |
+
+## Limits
+
+- Pieces are plain boxes, and contact is a 0.1 m tolerance. Not yet checked against a building in the game.
+- No stairs, roofs or uneven ground.
+- Recipe costs come from community databases. The core wood cost of the 2 m log pole and beam is an assumption.
+
+## Develop
+
+`make test` runs the model tests (Node 20 or newer, no packages).

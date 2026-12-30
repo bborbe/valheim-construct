@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Valheim Construct</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#aebfc6;font:14px/1.4 system-ui,sans-serif;color:#eee}
+  canvas{position:fixed;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+  #panel{position:fixed;top:12px;left:12px;width:270px;max-height:calc(100% - 56px);overflow:auto;padding:14px 16px;background:#20262bee;border-radius:10px}
+  h1{font-size:17px;margin:0 0 8px} label{display:block;margin:8px 0} label span{float:right;color:#ffd479}
+  input[type=range],input[type=text]{width:100%;box-sizing:border-box} select{float:right}
+  button{margin:4px 4px 0 0;padding:5px 10px;cursor:pointer}
+  #state{margin:10px 0;padding:8px;border-radius:6px;background:#2f5d3a} #state.bad{background:#8a2f2a}
+  table{width:100%;border-collapse:collapse} td{padding:2px 0} td+td{text-align:right} .big td{font-weight:600;color:#ffd479}
+  #tip{position:fixed;pointer-events:none;background:#000c;padding:6px 9px;border-radius:6px;display:none}
+  #help{position:fixed;right:12px;bottom:10px;color:#20262b}
+</style>
+<canvas id="c"></canvas>
+<div id="panel">
+  <h1>Valheim Construct</h1>
+  <label>Name<input type="text" id="name" value="Island tower" maxlength="80"></label>
+  <button id="save">Save file</button><button id="open">Open file</button><input type="file" id="file" accept=".json" hidden>
+  <div id="sliders">
+    <label>Diameter <span id="v-diameter"></span><input type="range" id="diameter" min="8" max="28" step="2" value="16"></label>
+    <label>Height <span id="v-height"></span><input type="range" id="height" min="8" max="50" step="2" value="40"></label>
+    <label><input type="checkbox" id="auto" checked> Highest stable stone section</label>
+    <label>Stone up to <span id="v-stone"></span><input type="range" id="stone" min="0" max="50" step="2" value="30" disabled></label>
+    <label>Floor every <select id="floorEvery"><option>4<option>6<option selected>8<option>10</select></label>
+    <label><input type="checkbox" id="iron" checked> Iron-reinforced frame</label>
+    <label><input type="checkbox" id="windows" checked> Windows</label>
+  </div>
+  <button id="back" hidden>Back to the tower sliders</button>
+  <div id="state"></div>
+  <label>Colour <select id="mode"><option value="material">material<option value="support">stability</select></label>
+  <label>Hide above <span id="v-cut"></span><input type="range" id="cut" min="0" max="60" step="1" value="60"></label>
+  <label><input type="checkbox" id="half"> Cut open</label>
+  <table id="cost" class="big"></table><hr><table id="count"></table>
+</div>
+<div id="tip"></div><div id="help">drag: turn · wheel: zoom · right-drag: move · hover: piece</div>
+<script src="model.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), T = window.ValheimTower;
+const gl = $('c').getContext('webgl2', { antialias: true });
+if (!gl) $('state').textContent = 'This browser has no WebGL 2.';
+const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+const prog = gl.createProgram();
+gl.attachShader(prog, shader(gl.VERTEX_SHADER, `#version 300 es
+layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec3 pos;
+layout(location=3) in vec3 size; layout(location=4) in vec2 turn; layout(location=5) in vec3 col;
+uniform mat4 m; out vec3 vc; out vec3 vn; out vec3 vl; out vec3 vs;
+vec3 rot(vec3 v){return vec3(turn.x*v.x-turn.y*v.z,v.y,turn.y*v.x+turn.x*v.z);}
+void main(){vl=p*size;vs=size;vn=rot(n);vc=col;gl_Position=m*vec4(pos+rot(vl),1.);}`));
+gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float; in vec3 vc; in vec3 vn; in vec3 vl; in vec3 vs; out vec4 o;
+void main(){float l=.55+.45*max(0.,dot(normalize(vn),normalize(vec3(.5,.8,.35))));
+vec3 d=vs*.5-abs(vl); float a=max(min(d.x,d.y),min(max(d.x,d.y),d.z)); // distance to the nearest edge
+o=vec4(vc*l*(vs.x>50.?1.:mix(.62,1.,smoothstep(.0,.06,a))),1.);}`));
+gl.linkProgram(prog); gl.useProgram(prog);
+const cube = [];
+for (const [ax, u, v] of [[0, 1, 2], [1, 2, 0], [2, 0, 1]]) for (const s of [-1, 1])
+  for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
+    const p = [0, 0, 0], n = [0, 0, 0]; p[ax] = s / 2; p[u] = a / 2; p[v] = b / 2; n[ax] = s; cube.push(...p, ...n); }
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(cube), gl.STATIC_DRAW);
+for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, i * 12); }
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+[[2, 3, 0], [3, 3, 12], [4, 2, 24], [5, 3, 32]].forEach(([i, n, o]) => {
+  gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 44, o); gl.vertexAttribDivisor(i, 1); });
+gl.enable(gl.DEPTH_TEST);
+
+const COLOURS = { stone: [.62, .63, .62], wood: [.70, .49, .28], iron: [.30, .25, .22], core: [.50, .33, .19] };
+let current = null, loaded = false, shown = [], instances = 0;
+const cam = { yaw: .7, pitch: .35, dist: 75, x: 0, y: 18, z: 0 };
+
+function colour(p) {
+  if (p.broken) return [.95, .1, .1];
+  if ($('mode').value === 'material') return COLOURS[p.mat];
+  if (p.ground) return [.25, .5, .95];
+  const m = T.MATERIALS[p.mat], q = (p.support - m.min) / (m.max - m.min);
+  return q > .5 ? [2 - 2 * q, .8, .15] : [1, .2 + 1.2 * q, .1];
+}
+function refresh() {
+  const cut = +$('cut').value; $('v-cut').textContent = cut >= 60 ? 'off' : cut + ' m';
+  shown = current.pieces.filter(p => (cut >= 60 || p.y - p.hy < cut) && !($('half').checked && p.z > .5));
+  const data = [0, -.55, 0, 400, 1, 400, 1, 0, .43, .52, .30];
+  for (const p of shown) data.push(p.x, p.y, p.z, 2 * p.hx, 2 * p.hy, 2 * p.hz, p.c, p.s, ...colour(p));
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW); instances = data.length / 11; draw();
+}
+function rows(id, o) {
+  $(id).replaceChildren(...Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => {
+    const tr = document.createElement('tr'); for (const t of [k, v.toLocaleString('en')]) tr.insertCell().textContent = t; return tr; }));
+}
+function show() {
+  const c = current; $('state').className = c.broken ? 'bad' : '';
+  $('state').textContent = c.broken ? `${c.broken} of ${c.pieces.length} pieces would break (red)`
+    : `Stable: ${c.pieces.length} pieces` + (loaded ? '' : `, stone up to ${c.stoneHeight} m`);
+  rows('cost', c.cost); rows('count', c.count); refresh();
+}
+function rebuild() {
+  const auto = $('auto').checked; $('stone').disabled = auto;
+  for (const k of ['diameter', 'height']) $('v-' + k).textContent = $(k).value + ' m';
+  current = T.build({ diameter: +$('diameter').value, height: +$('height').value, stoneHeight: auto ? 'auto' : +$('stone').value,
+    floorEvery: +$('floorEvery').value, iron: $('iron').checked, windows: $('windows').checked });
+  if (auto) $('stone').value = current.stoneHeight;
+  $('v-stone').textContent = current.stoneHeight + ' m'; show();
+}
+function setLoaded(on) { loaded = on; $('sliders').hidden = on; $('back').hidden = !on; }
+let timer; for (const id of ['diameter', 'height', 'auto', 'stone', 'floorEvery', 'iron', 'windows'])
+  $(id).addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(rebuild, 60); });
+for (const id of ['mode', 'cut', 'half']) $(id).addEventListener('input', refresh);
+$('back').onclick = () => { setLoaded(false); rebuild(); };
+$('save').onclick = () => {
+  const name = $('name').value.trim() || 'building', a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([T.toFile(name, current.pieces, loaded ? null : current.options)], { type: 'application/json' }));
+  a.download = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.valheim.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+async function openFile(f) {
+  if (!f) return;
+  try { const b = T.fromFile(await f.text()); current = b; $('name').value = b.name; setLoaded(true); show(); }
+  catch (e) { $('state').className = 'bad'; $('state').textContent = `Cannot open ${f.name}: ${e.message}`; }
+}
+$('open').onclick = () => $('file').click();
+$('file').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; };
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); openFile(e.dataTransfer.files[0]); });
+
+function view() {
+  const cp = Math.cos(cam.pitch), f = [-Math.sin(cam.yaw) * cp, -Math.sin(cam.pitch), -Math.cos(cam.yaw) * cp];
+  const r = [Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)];
+  const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+  return { f, r, u, eye: [cam.x - f[0] * cam.dist, Math.max(.5, cam.y - f[1] * cam.dist), cam.z - f[2] * cam.dist], k: 1 / Math.tan(.4) };
+}
+function draw() {
+  const c = $('c'), dpr = devicePixelRatio || 1, w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  gl.viewport(0, 0, w, h); gl.clearColor(.68, .75, .78, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const { f, r, u, eye, k } = view(), n = .5, far = 600, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const kx = k * h / w, a = (far + n) / (far - n), b = -2 * far * n / (far - n), m = [];
+  for (let i = 0; i < 3; i++) m.push(kx * r[i], k * u[i], a * f[i], f[i]);
+  m.push(-kx * dot(r, eye), -k * dot(u, eye), -a * dot(f, eye) + b, -dot(f, eye));
+  gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'm'), false, m); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, instances);
+}
+function pick(mx, my) {
+  const { f, r, u, eye, k } = view(), sx = (2 * mx / innerWidth - 1) * innerWidth / innerHeight / k, sy = (1 - 2 * my / innerHeight) / k;
+  const d = [0, 1, 2].map(i => f[i] + r[i] * sx + u[i] * sy); let best = null, near = 1e9;
+  for (const p of shown) {
+    const ox = eye[0] - p.x, oy = eye[1] - p.y, oz = eye[2] - p.z; let lo = 0, hi = near;
+    for (const [o, v, s] of [[ox * p.c + oz * p.s, d[0] * p.c + d[2] * p.s, p.hx], [oy, d[1], p.hy], [-ox * p.s + oz * p.c, -d[0] * p.s + d[2] * p.c, p.hz]]) {
+      if (Math.abs(v) < 1e-9) { if (Math.abs(o) > s) hi = -1; continue; }
+      const t1 = (-s - o) / v, t2 = (s - o) / v; lo = Math.max(lo, Math.min(t1, t2)); hi = Math.min(hi, Math.max(t1, t2)); }
+    if (lo < hi && lo < near) { near = lo; best = p; } }
+  return best;
+}
+$('c').addEventListener('pointerdown', e => $('c').setPointerCapture(e.pointerId));
+$('c').addEventListener('contextmenu', e => e.preventDefault());
+$('c').addEventListener('pointermove', e => {
+  if (e.buttons) {
+    $('tip').style.display = 'none';
+    if (e.buttons & 2 || e.shiftKey) { const { r, u } = view(), s = cam.dist / innerHeight * .85;
+      cam.x -= r[0] * e.movementX * s; cam.z -= r[2] * e.movementX * s; cam.y += u[1] * e.movementY * s; }
+    else { cam.yaw -= e.movementX * .006; cam.pitch = Math.max(-.1, Math.min(1.5, cam.pitch + e.movementY * .006)); }
+    requestAnimationFrame(draw); return; }
+  const p = pick(e.clientX, e.clientY), t = $('tip'); t.style.display = p ? 'block' : 'none';
+  if (p) { t.style.left = Math.min(e.clientX + 14, innerWidth - 230) + 'px'; t.style.top = e.clientY + 14 + 'px';
+    t.textContent = `${T.KINDS[p.kind].name} · ${(p.y - p.hy).toFixed(1)} m up · support ${p.support.toFixed(0)} (breaks below ${T.MATERIALS[p.mat].min})`; }
+});
+$('c').addEventListener('pointerleave', () => { $('tip').style.display = 'none'; });
+$('c').addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(5, Math.min(250, cam.dist * Math.exp(e.deltaY * .001))); draw(); }, { passive: false });
+addEventListener('resize', draw);
+rebuild();
+</script></html>
