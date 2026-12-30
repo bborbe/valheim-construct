@@ -120,14 +120,32 @@
     }
     for (let z = -4; z <= 4; z += 2) add('coreBeam', 0, eaves + 2.2, z, quarter);
     for (let z = -5; z <= 5; z += 2) for (const x of [1, 3, 5]) {
-      const y = eaves + 2.7 - x / 2;
+      const y = eaves + 2.6 - x / 2;
       add('roof', x, y, z, quarter); add('roof', -x, y, z, -quarter);
     }
     return list;
   }
 
-  function buildHouse() {
-    const pieces = houseLayout();
+  // Only what is needed: 12x12 m stone base, stone pillars and a thatch roof whose two halves hold each other up.
+  // The pillars stand on a 10x10 m outline, one in the middle of each side. Two, under the eaves, are the fewest that hold.
+  function shelterLayout(pillars) {
+    const list = [], add = (...a) => list.push(piece(...a)), quarter = Math.PI / 2, grid = [-5, -3, -1, 1, 3, 5];
+    for (const x of grid) for (const z of grid) add('stoneFloor', x, 0.5, z);
+    for (const side of [-4.5, 4.5]) {
+      add('stonePillar', side, 2, 0); add('stoneWall1', side, 3.5, 0);
+      if (pillars === 4) { add('stonePillar', 0, 2, side); add('stonePillar', 0, 4, side); add('stoneWall1', 0, 5.5, side); } // up to the ridge
+    }
+    for (const z of grid) for (const x of [5, 3, 1]) {
+      const y = 6.4 - x / 2; // the underside rests on the pillar tops
+      add('roof', x, y, z, quarter); add('roof', -x, y, z, -quarter);
+    }
+    return list;
+  }
+
+  const buildHouse = () => finished(houseLayout());
+  const buildShelter = pillars => finished(shelterLayout(pillars));
+
+  function finished(pieces) {
     return Object.assign({ pieces, broken: solve(pieces), options: null }, totals(pieces));
   }
 
@@ -305,5 +323,5 @@
     return Object.assign({ name: String(f.name || 'building'), pieces, broken }, totals(pieces));
   }
 
-  root.ValheimTower = { MATERIALS, KINDS, piece, solve, build, buildHouse, totals, raycast, place, same, toFile, fromFile };
+  root.ValheimTower = { MATERIALS, KINDS, piece, solve, build, buildHouse, buildShelter, totals, raycast, place, same, toFile, fromFile };
 })(typeof window === 'undefined' ? globalThis : window);
