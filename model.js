@@ -19,6 +19,7 @@
     floor: { name: 'Wood floor 2x2', mat: 'wood', size: [2, 0.2, 2], cost: { Wood: 2 } },
     woodHalf: { name: 'Wood wall 2x1', mat: 'wood', size: [2, 1, 0.2], cost: { Wood: 1 } },
     roof: { name: 'Thatch roof 26°', mat: 'wood', size: [2, 1.2, 2], slope: 0.5, thick: 0.2, cost: { Wood: 2 } },
+    stonePillar: { name: 'Stone pillar 1x2', mat: 'stone', size: [1, 2, 1], cost: { Stone: 5 } },
     stoneFloor: { name: 'Stone floor 2x2', mat: 'stone', size: [2, 1, 2], cost: { Stone: 6 } },
     ironPole: { name: 'Wood iron pole 2 m', mat: 'iron', size: [0.4, 2, 0.4], cost: { Wood: 2, Iron: 1 } },
     ironBeam: { name: 'Wood iron beam 2 m', mat: 'iron', size: [2, 0.4, 0.4], cost: { Wood: 2, Iron: 1 } },
@@ -81,7 +82,8 @@
     return { pieces: list, sides, radius: r, levels };
   }
 
-  // 12x12 m stone base, 10x10 m stone ground floor, wooden upper floor and thatch roof. No iron.
+  // 12x12 m stone base, 10x10 m all-stone ground floor with four pillars along two sides, wooden upper walls and
+  // thatch roof. No iron. The stone ceiling holds because its middle tiles are supported from two opposite sides.
   function houseLayout() {
     const list = [], add = (...a) => list.push(piece(...a)), quarter = Math.PI / 2;
     const base = 1, upper = base + 4, eaves = upper + 4;
@@ -96,10 +98,12 @@
     }
     for (const z of [-2, 2]) {
       for (let y = upper + 1; y < eaves + 2; y += 2) add('corePole', 0, y, z); // posts to the ridge, none in the stone room
-      for (let x = -3; x <= 3; x += 2) add('coreBeam', x, upper - 0.4, z);
     }
     for (let x = -3; x <= 3; x += 2) for (let z = -3; z <= 3; z += 2) {
-      if (x !== 3 || z !== -3) add('floor', x, upper - 0.1, z); // the gap is the hatch for stairs
+      if (x !== 1 || z !== -3) add('stoneFloor', x, upper - 0.5, z); // the gap is the hatch for stairs
+    }
+    for (const x of [-3.5, 3.5]) for (let z = -3; z <= 3; z += 2) {
+      add('stonePillar', x, base + 1, z); add('stoneWall1', x, base + 2.5, z);
     }
     for (const y of [upper + 1, upper + 3]) {
       for (const x of [-4.9, 4.9]) for (const z of [-4.9, 4.9]) add('corePole', x, y, z);

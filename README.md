@@ -48,6 +48,7 @@ Taken from `WearNTear.UpdateSupport` and `GetMaterialProperties` of the installe
 
 ## Limits
 
+- Only the finished building is checked, not the order of building it. A stone ceiling tile that rests on nothing below holds only once both sides are in place, so put a temporary pillar under it.
 - Pieces are plain boxes, and contact is a 0.1 m tolerance. Not yet checked against a building in the game.
 - No stairs, doors or uneven ground. Roof pieces are drawn sloped, but their support uses the box around them.
 - Stone floors are taken as 1 m thick. Costs of the thatch roof and the 2x1 wood wall are assumptions.

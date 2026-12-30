@@ -44,7 +44,8 @@ test('the house is stable and needs no iron', () => {
   const house = buildHouse();
   assert.equal(house.broken, 0);
   assert.equal(house.cost.Iron, undefined);
-  assert.ok(house.pieces.filter(p => p.kind === 'corePole').every(p => p.y > 5), 'no posts in the stone room');
+  assert.ok(house.pieces.filter(p => p.y < 5).every(p => p.mat === 'stone'), 'the ground floor is all stone');
+  assert.equal(house.pieces.filter(p => p.kind === 'stonePillar').length, 8);
   const base = house.pieces.filter(p => p.kind === 'stoneFloor');
   const width = Math.max(...base.map(p => p.x + p.hx)) - Math.min(...base.map(p => p.x - p.hx));
   const walls = house.pieces.filter(p => p.kind === 'stoneWall4' && p.yaw === 0);
@@ -53,6 +54,13 @@ test('the house is stable and needs no iron', () => {
 });
 
 const near = (p, x, y, z) => assert.ok(Math.hypot(p.x - x, p.y - y, p.z - z) < 1e-6, `${p.x}, ${p.y}, ${p.z}`);
+
+test('a stone tile spans a gap only between two supported sides', () => {
+  const pillars = [-4, 4].map(x => piece('stonePillar', x, 1, 0, 0));
+  const tile = x => piece('stoneFloor', x, 2.5, 0, 0);
+  assert.equal(solve([...pillars, tile(-4), tile(4), tile(-2), tile(0), tile(2)]), 0);
+  assert.ok(solve([...pillars, tile(-4), tile(4), tile(-2)]) > 0);
+});
 
 test('a ray finds the nearest face, or the ground', () => {
   const wall = piece('stoneWall4', 0, 1, 0, 0), behind = piece('stoneWall4', 0, 1, -3, 0);
