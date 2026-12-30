@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.second.outputs.page_url || steps.first.outputs.page_url }}
     permissions:
       contents: read
       pages: write
@@ -39,6 +39,16 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+      # A new artifact is not always visible at once, and deploy-pages looks it up only one time: two of the first
+      # four runs failed with "No artifacts named github-pages". So the first attempt may fail and is repeated.
       - name: Deploy to GitHub Pages
-        id: deployment
+        id: first
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: Wait before the second attempt
+        if: steps.first.outcome == 'failure'
+        run: sleep 20
+      - name: Deploy to GitHub Pages (second attempt)
+        id: second
+        if: steps.first.outcome == 'failure'
         uses: actions/deploy-pages@v4
