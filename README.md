@@ -11,7 +11,7 @@ Open `index.html` in a browser (`make open`). No server, install or internet con
 - Tick **Edit pieces** to build freely, starting from a design, a file or **Clear all**. Click places a piece against the one under the mouse, right-click removes one, `R` turns by 22.5 degrees, Cmd/Ctrl+Z undoes. Pieces that would break turn red.
 - **Save file** downloads the building. **Open file**, or dropping a file on the page, loads one.
 
-Two designs are built in: a house without iron (12x12 m stone base, 10x10 m walls) and a round tower with sliders. The file format holds any building.
+Built-in designs: a house without iron (12x12 m stone base, 10x10 m walls), an open shelter (base, pillars and roof only), a pillar tower as high as stone and wood allow and a round tower with sliders. The file format holds any building.
 
 ## Building file
 

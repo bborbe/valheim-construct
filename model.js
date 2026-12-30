@@ -120,14 +120,66 @@
     }
     for (let z = -4; z <= 4; z += 2) add('coreBeam', 0, eaves + 2.2, z, quarter);
     for (let z = -5; z <= 5; z += 2) for (const x of [1, 3, 5]) {
-      const y = eaves + 2.7 - x / 2;
+      const y = eaves + 2.6 - x / 2;
       add('roof', x, y, z, quarter); add('roof', -x, y, z, -quarter);
     }
     return list;
   }
 
-  function buildHouse() {
-    const pieces = houseLayout();
+  // Only what is needed: 12x12 m stone base, stone pillars and a thatch roof whose two halves hold each other up.
+  // The pillars stand on a 10x10 m outline: 12 (four on every side, corners shared), 4 (one in the middle of each side)
+  // or 2 (under the eaves only, the fewest that hold).
+  function shelterLayout(pillars) {
+    const list = [], add = (...a) => list.push(piece(...a)), quarter = Math.PI / 2, grid = [-5, -3, -1, 1, 3, 5];
+    for (const x of grid) for (const z of grid) add('stoneFloor', x, 0.5, z);
+    for (const side of [-4.5, 4.5]) {
+      if (pillars === 12) {
+        for (const along of [-4.5, -2, 2, 4.5]) { add('stonePillar', side, 2, along); add('stoneWall1', side, 3.5, along); }
+        for (const along of [-2, 2]) { add('stonePillar', along, 2, side); add('stonePillar', along, 4, side); } // higher under the slope
+        continue;
+      }
+      add('stonePillar', side, 2, 0); add('stoneWall1', side, 3.5, 0);
+      if (pillars === 4) { add('stonePillar', 0, 2, side); add('stonePillar', 0, 4, side); add('stoneWall1', 0, 5.5, side); } // up to the ridge
+    }
+    for (const z of grid) for (const x of [5, 3, 1]) {
+      const y = 6.4 - x / 2; // the underside rests on the pillar tops
+      add('roof', x, y, z, quarter); add('roof', -x, y, z, -quarter);
+    }
+    return list;
+  }
+
+  // As high as possible without iron or walls: 12 pillars, 12 m of stone below and logs above, since wood on strong stone
+  // starts again at its own maximum. Six logs per pillar are the limit under a roof, five leave more margin.
+  function hallLayout(logs) {
+    const list = [], add = (...a) => list.push(piece(...a)), quarter = Math.PI / 2, grid = [-5, -3, -1, 1, 3, 5];
+    for (const x of grid) for (const z of grid) add('stoneFloor', x, 0.5, z);
+    const column = (x, z, y) => {
+      for (let i = 0; i < 6; i++, y += 2) add('stonePillar', x, y + 1, z);
+      for (let i = 0; i < logs; i++, y += 2) add('corePole', x, y + 1, z);
+    };
+    for (const side of [-4.5, 4.5]) {
+      for (const z of [-4.5, -2, 2, 4.5]) column(side, z, 1);
+      for (const x of [-2.4, 2.4]) { add('stoneWall1', x, 1.5, side); column(x, side, 2); } // 1 m higher, under the slope
+    }
+    const eaves = 13 + 2 * logs;
+    for (const level of [9, 17, eaves]) {
+      for (const z of [-2, 2]) for (let x = -4; x <= 4; x += 2) add('coreBeam', x, level - 0.4, z);
+      for (let x = -3; x <= 3; x += 2) for (let z = -3; z <= 3; z += 2) {
+        if (x !== 1 || z !== -3) add('floor', x, level - 0.1, z); // the gap is the hatch for stairs
+      }
+    }
+    for (const z of grid) for (const x of [5, 3, 1]) {
+      const y = eaves + 2.4 - x / 2;
+      add('roof', x, y, z, quarter); add('roof', -x, y, z, -quarter);
+    }
+    return list;
+  }
+
+  const buildHall = logs => finished(hallLayout(logs));
+  const buildHouse = () => finished(houseLayout());
+  const buildShelter = pillars => finished(shelterLayout(pillars));
+
+  function finished(pieces) {
     return Object.assign({ pieces, broken: solve(pieces), options: null }, totals(pieces));
   }
 
@@ -296,7 +348,7 @@
     if (f.version !== 1) throw new Error('unsupported version ' + f.version);
     if (!Array.isArray(f.pieces) || !f.pieces.length || f.pieces.length > 20000) throw new Error('needs 1 to 20000 pieces');
     const pieces = f.pieces.map((row, i) => {
-      const ok = Array.isArray(row) && row.length === 5 && Object.hasOwn(KINDS, row[0]) &&
+      const ok = Array.isArray(row) && row.length === 5 && typeof row[0] === 'string' && Object.hasOwn(KINDS, row[0]) &&
         row.slice(1).every(v => Number.isFinite(v) && Math.abs(v) <= 1000);
       if (!ok) throw new Error('piece ' + (i + 1) + ' is invalid: ' + JSON.stringify(row));
       return piece(row[0], row[1], row[2], row[3], row[4] * Math.PI / 180);
@@ -305,5 +357,5 @@
     return Object.assign({ name: String(f.name || 'building'), pieces, broken }, totals(pieces));
   }
 
-  root.ValheimTower = { MATERIALS, KINDS, piece, solve, build, buildHouse, totals, raycast, place, same, toFile, fromFile };
+  root.ValheimTower = { MATERIALS, KINDS, piece, solve, build, buildHouse, buildShelter, buildHall, totals, raycast, place, same, toFile, fromFile };
 })(typeof window === 'undefined' ? globalThis : window);
