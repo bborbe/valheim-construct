@@ -357,5 +357,28 @@
     return Object.assign({ name: String(f.name || 'building'), pieces, broken }, totals(pieces));
   }
 
-  root.ValheimTower = { MATERIALS, KINDS, piece, solve, build, buildHouse, buildShelter, buildHall, totals, raycast, place, same, toFile, fromFile };
+  // Pieces as short text for a link: the rows of the building file, deflated and base64url encoded.
+  async function pack(pieces) {
+    const rows = JSON.stringify(JSON.parse(toFile('', pieces)).pieces);
+    const bytes = new Uint8Array(await new Response(new Blob([rows]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+    let text = '';
+    for (const b of bytes) text += String.fromCharCode(b);
+    return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  async function unpack(text) {
+    const bytes = Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+    const decoder = new TextDecoder();
+    let rows = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      rows += decoder.decode(value, { stream: true });
+      if (rows.length > 2e6) { await reader.cancel(); throw new Error('the building is too large'); }
+    }
+    return fromFile(JSON.stringify({ format: 'valheim-building', version: 1, name: '', pieces: JSON.parse(rows) }));
+  }
+
+  root.ValheimTower = { MATERIALS, KINDS, piece, solve, build, buildHouse, buildShelter, buildHall, totals, raycast, place, same, toFile, fromFile, pack, unpack };
 })(typeof window === 'undefined' ? globalThis : window);
