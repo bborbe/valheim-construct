@@ -4,7 +4,9 @@ Design a Valheim building in the browser, see where it would collapse, and get t
 
 ## Use
 
-Open `index.html` in a browser (`make open`). No server, install or internet connection is needed.
+Open <https://bborbe.github.io/valheim-construct/>, or download the repository and open `index.html` (`make open`), which also works offline.
+
+The example files are in [`buildings/`](buildings): download one and open it in the app.
 
 - Change the tower with the sliders. The 3D model, stability and materials update at once.
 - Drag to turn, wheel to zoom, right-drag to move, hover to see a piece's support value.
@@ -56,4 +58,10 @@ Taken from `WearNTear.UpdateSupport` and `GetMaterialProperties` of the installe
 
 ## Develop
 
-`make test` runs the model tests (Node 20 or newer, no packages).
+`make test` runs the model tests (Node 20 or newer, no packages). Every merge to `master` deploys `index.html` and `model.js` to GitHub Pages.
+
+## License
+
+BSD 2-Clause, see [LICENSE](LICENSE).
+
+This is an unofficial fan project. It is not affiliated with or endorsed by Iron Gate or Coffee Stain, and it contains no game files. Valheim is a trademark of its owner.
