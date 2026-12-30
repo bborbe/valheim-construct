@@ -14,7 +14,7 @@ The example files are in [`buildings/`](buildings): download one and open it in 
 - **Copy link** copies the address, which always holds the building and every setting of the panel. Opening it shows the same thing. Nothing is stored on a server.
 - **Save file** downloads the building. **Open file**, or dropping a file on the page, loads one.
 
-Built-in designs: a house without iron (12x12 m stone base, 10x10 m walls), an open shelter (base, pillars and roof only), a pillar tower as high as stone and wood allow and a round tower with sliders. The file format holds any building.
+Built-in designs: a house without iron (12x12 m stone base, 10x10 m walls), a pillar tower as high as stone and wood allow and a round tower with sliders. The file format holds any building.
 
 ## Building file
 

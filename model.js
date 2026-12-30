@@ -126,28 +126,6 @@
     return list;
   }
 
-  // Only what is needed: 12x12 m stone base, stone pillars and a thatch roof whose two halves hold each other up.
-  // The pillars stand on a 10x10 m outline: 12 (four on every side, corners shared), 4 (one in the middle of each side)
-  // or 2 (under the eaves only, the fewest that hold).
-  function shelterLayout(pillars) {
-    const list = [], add = (...a) => list.push(piece(...a)), quarter = Math.PI / 2, grid = [-5, -3, -1, 1, 3, 5];
-    for (const x of grid) for (const z of grid) add('stoneFloor', x, 0.5, z);
-    for (const side of [-4.5, 4.5]) {
-      if (pillars === 12) {
-        for (const along of [-4.5, -2, 2, 4.5]) { add('stonePillar', side, 2, along); add('stoneWall1', side, 3.5, along); }
-        for (const along of [-2, 2]) { add('stonePillar', along, 2, side); add('stonePillar', along, 4, side); } // higher under the slope
-        continue;
-      }
-      add('stonePillar', side, 2, 0); add('stoneWall1', side, 3.5, 0);
-      if (pillars === 4) { add('stonePillar', 0, 2, side); add('stonePillar', 0, 4, side); add('stoneWall1', 0, 5.5, side); } // up to the ridge
-    }
-    for (const z of grid) for (const x of [5, 3, 1]) {
-      const y = 6.4 - x / 2; // the underside rests on the pillar tops
-      add('roof', x, y, z, quarter); add('roof', -x, y, z, -quarter);
-    }
-    return list;
-  }
-
   // As high as possible without iron or walls: 12 pillars, 12 m of stone below and logs above, since wood on strong stone
   // starts again at its own maximum. Six logs per pillar are the limit under a roof, five leave more margin.
   function hallLayout(logs) {
@@ -177,7 +155,6 @@
 
   const buildHall = logs => finished(hallLayout(logs));
   const buildHouse = () => finished(houseLayout());
-  const buildShelter = pillars => finished(shelterLayout(pillars));
 
   function finished(pieces) {
     return Object.assign({ pieces, broken: solve(pieces), options: null }, totals(pieces));
@@ -380,5 +357,5 @@
     return fromFile(JSON.stringify({ format: 'valheim-building', version: 1, name: '', pieces: JSON.parse(rows) }));
   }
 
-  root.ValheimTower = { MATERIALS, KINDS, piece, solve, build, buildHouse, buildShelter, buildHall, totals, raycast, place, same, toFile, fromFile, pack, unpack };
+  root.ValheimTower = { MATERIALS, KINDS, piece, solve, build, buildHouse, buildHall, totals, raycast, place, same, toFile, fromFile, pack, unpack };
 })(typeof window === 'undefined' ? globalThis : window);
