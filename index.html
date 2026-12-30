@@ -3,7 +3,7 @@
 <title>Valheim Construct</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#aebfc6;font:14px/1.4 system-ui,sans-serif;color:#eee}
-  canvas{position:fixed;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+  [hidden]{display:none!important} canvas{position:fixed;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
   #panel{position:fixed;top:12px;left:12px;width:270px;max-height:calc(100% - 56px);overflow:auto;padding:14px 16px;background:#20262bee;border-radius:10px}
   h1{font-size:17px;margin:0 0 8px} label{display:block;margin:8px 0} label span{float:right;color:#ffd479}
   input[type=range],input[type=text]{width:100%;box-sizing:border-box} select{float:right}
@@ -16,8 +16,9 @@
 <canvas id="c"></canvas>
 <div id="panel">
   <h1>Valheim Construct</h1>
-  <label>Name<input type="text" id="name" value="Island tower" maxlength="80"></label>
+  <label>Name<input type="text" id="name" value="Island house" maxlength="80"></label>
   <button id="save">Save file</button><button id="open">Open file</button><input type="file" id="file" accept=".json" hidden>
+  <label id="designs">Design <select id="design"><option value="house">house without iron<option value="tower">round tower</select></label>
   <div id="sliders">
     <label>Diameter <span id="v-diameter"></span><input type="range" id="diameter" min="8" max="28" step="2" value="16"></label>
     <label>Height <span id="v-height"></span><input type="range" id="height" min="8" max="50" step="2" value="40"></label>
@@ -27,7 +28,7 @@
     <label><input type="checkbox" id="iron" checked> Iron-reinforced frame</label>
     <label><input type="checkbox" id="windows" checked> Windows</label>
   </div>
-  <button id="back" hidden>Back to the tower sliders</button>
+  <button id="back" hidden>Back to the designs</button>
   <div id="state"></div>
   <label>Colour <select id="mode"><option value="material">material<option value="support">stability</select></label>
   <label>Hide above <span id="v-cut"></span><input type="range" id="cut" min="0" max="60" step="1" value="60"></label>
@@ -46,10 +47,10 @@ const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource
 const prog = gl.createProgram();
 gl.attachShader(prog, shader(gl.VERTEX_SHADER, `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec3 pos;
-layout(location=3) in vec3 size; layout(location=4) in vec2 turn; layout(location=5) in vec3 col;
+layout(location=3) in vec3 size; layout(location=4) in vec3 turn; layout(location=5) in vec3 col;
 uniform mat4 m; out vec3 vc; out vec3 vn; out vec3 vl; out vec3 vs;
 vec3 rot(vec3 v){return vec3(turn.x*v.x-turn.y*v.z,v.y,turn.y*v.x+turn.x*v.z);}
-void main(){vl=p*size;vs=size;vn=rot(n);vc=col;gl_Position=m*vec4(pos+rot(vl),1.);}`));
+void main(){vl=p*size;vs=size;vc=col;vec3 q=vl;q.y+=turn.z*vl.z;vn=rot(vec3(n.x,n.y,n.z-turn.z*n.y));gl_Position=m*vec4(pos+rot(q),1.);}`));
 gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, `#version 300 es
 precision highp float; in vec3 vc; in vec3 vn; in vec3 vl; in vec3 vs; out vec4 o;
 void main(){float l=.55+.45*max(0.,dot(normalize(vn),normalize(vec3(.5,.8,.35))));
@@ -64,17 +65,17 @@ gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
 gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(cube), gl.STATIC_DRAW);
 for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, i * 12); }
 gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-[[2, 3, 0], [3, 3, 12], [4, 2, 24], [5, 3, 32]].forEach(([i, n, o]) => {
-  gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 44, o); gl.vertexAttribDivisor(i, 1); });
+[[2, 3, 0], [3, 3, 12], [4, 3, 24], [5, 3, 36]].forEach(([i, n, o]) => {
+  gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 48, o); gl.vertexAttribDivisor(i, 1); });
 gl.enable(gl.DEPTH_TEST);
 
-const COLOURS = { stone: [.62, .63, .62], wood: [.70, .49, .28], iron: [.30, .25, .22], core: [.50, .33, .19] };
+const COLOURS = { roof: [.72, .62, .33], stone: [.62, .63, .62], wood: [.70, .49, .28], iron: [.30, .25, .22], core: [.50, .33, .19] };
 let current = null, loaded = false, shown = [], instances = 0;
-const cam = { yaw: .7, pitch: .35, dist: 75, x: 0, y: 18, z: 0 };
+const cam = { yaw: .7, pitch: .35, dist: 38, x: 0, y: 6, z: 0 };
 
 function colour(p) {
   if (p.broken) return [.95, .1, .1];
-  if ($('mode').value === 'material') return COLOURS[p.mat];
+  if ($('mode').value === 'material') return COLOURS[p.kind] || COLOURS[p.mat];
   if (p.ground) return [.25, .5, .95];
   const m = T.MATERIALS[p.mat], q = (p.support - m.min) / (m.max - m.min);
   return q > .5 ? [2 - 2 * q, .8, .15] : [1, .2 + 1.2 * q, .1];
@@ -82,9 +83,12 @@ function colour(p) {
 function refresh() {
   const cut = +$('cut').value; $('v-cut').textContent = cut >= 60 ? 'off' : cut + ' m';
   shown = current.pieces.filter(p => (cut >= 60 || p.y - p.hy < cut) && !($('half').checked && p.z > .5));
-  const data = [0, -.55, 0, 400, 1, 400, 1, 0, .43, .52, .30];
-  for (const p of shown) data.push(p.x, p.y, p.z, 2 * p.hx, 2 * p.hy, 2 * p.hz, p.c, p.s, ...colour(p));
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW); instances = data.length / 11; draw();
+  const data = [0, -.55, 0, 400, 1, 400, 1, 0, 0, .43, .52, .30];
+  for (const p of shown) {
+    const k = T.KINDS[p.kind];
+    data.push(p.x, p.y, p.z, 2 * p.hx, k.thick || 2 * p.hy, 2 * p.hz, p.c, p.s, k.slope || 0, ...colour(p));
+  }
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW); instances = data.length / 12; draw();
 }
 function rows(id, o) {
   $(id).replaceChildren(...Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => {
@@ -93,10 +97,12 @@ function rows(id, o) {
 function show() {
   const c = current; $('state').className = c.broken ? 'bad' : '';
   $('state').textContent = c.broken ? `${c.broken} of ${c.pieces.length} pieces would break (red)`
-    : `Stable: ${c.pieces.length} pieces` + (loaded ? '' : `, stone up to ${c.stoneHeight} m`);
+    : `Stable: ${c.pieces.length} pieces` + (loaded || !c.options ? '' : `, stone up to ${c.stoneHeight} m`);
   rows('cost', c.cost); rows('count', c.count); refresh();
 }
 function rebuild() {
+  const house = $('design').value === 'house'; $('sliders').hidden = house;
+  if (house) { current = T.buildHouse(); show(); return; }
   const auto = $('auto').checked; $('stone').disabled = auto;
   for (const k of ['diameter', 'height']) $('v-' + k).textContent = $(k).value + ' m';
   current = T.build({ diameter: +$('diameter').value, height: +$('height').value, stoneHeight: auto ? 'auto' : +$('stone').value,
@@ -104,7 +110,10 @@ function rebuild() {
   if (auto) $('stone').value = current.stoneHeight;
   $('v-stone').textContent = current.stoneHeight + ' m'; show();
 }
-function setLoaded(on) { loaded = on; $('sliders').hidden = on; $('back').hidden = !on; }
+function setLoaded(on) { loaded = on; $('sliders').hidden = $('designs').hidden = on; $('back').hidden = !on; }
+$('design').addEventListener('input', () => {
+  const house = $('design').value === 'house'; $('name').value = house ? 'Island house' : 'Island tower';
+  Object.assign(cam, house ? { dist: 38, y: 6 } : { dist: 75, y: 18 }); rebuild(); });
 let timer; for (const id of ['diameter', 'height', 'auto', 'stone', 'floorEvery', 'iron', 'windows'])
   $(id).addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(rebuild, 60); });
 for (const id of ['mode', 'cut', 'half']) $(id).addEventListener('input', refresh);

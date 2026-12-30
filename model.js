@@ -1,4 +1,4 @@
-// Valheim tower model: piece layout, the game's support rules, and the shopping list.
+// Valheim building model: piece layouts, the game's support rules, and the shopping list.
 // Support rules follow WearNTear.UpdateSupport / GetMaterialProperties of the installed game (Dec 2026).
 (function (root) {
   'use strict';
@@ -9,13 +9,17 @@
     stone: { max: 1000, min: 100, side: 1, up: 0.125 },
     iron: { max: 1500, min: 20, side: 1 / 13, up: 1 / 13 },
   };
-  // size = along, height, across
+  // size = along, height, across. A sloped piece rises by `slope` per metre across; `thick` is its drawn thickness,
+  // while support uses the full box.
   const KINDS = {
     stoneWall4: { name: 'Stone wall 4x2', mat: 'stone', size: [4, 2, 1], cost: { Stone: 6 } },
     stoneWall2: { name: 'Stone wall 2x1', mat: 'stone', size: [2, 1, 1], cost: { Stone: 4 } },
     stoneWall1: { name: 'Stone wall 1x1', mat: 'stone', size: [1, 1, 1], cost: { Stone: 3 } },
     woodWall: { name: 'Wood wall 2x2', mat: 'wood', size: [2, 2, 0.2], cost: { Wood: 2 } },
     floor: { name: 'Wood floor 2x2', mat: 'wood', size: [2, 0.2, 2], cost: { Wood: 2 } },
+    woodHalf: { name: 'Wood wall 2x1', mat: 'wood', size: [2, 1, 0.2], cost: { Wood: 1 } },
+    roof: { name: 'Thatch roof 26°', mat: 'wood', size: [2, 1.2, 2], slope: 0.5, thick: 0.2, cost: { Wood: 2 } },
+    stoneFloor: { name: 'Stone floor 2x2', mat: 'stone', size: [2, 1, 2], cost: { Stone: 6 } },
     ironPole: { name: 'Wood iron pole 2 m', mat: 'iron', size: [0.4, 2, 0.4], cost: { Wood: 2, Iron: 1 } },
     ironBeam: { name: 'Wood iron beam 2 m', mat: 'iron', size: [2, 0.4, 0.4], cost: { Wood: 2, Iron: 1 } },
     corePole: { name: 'Log pole 2 m', mat: 'core', size: [0.4, 2, 0.4], cost: { 'Core wood': 1 } },
@@ -75,6 +79,52 @@
       }
     }
     return { pieces: list, sides, radius: r, levels };
+  }
+
+  // 12x12 m stone base, 10x10 m stone ground floor, wooden upper floor and thatch roof. No iron.
+  function houseLayout() {
+    const list = [], add = (...a) => list.push(piece(...a)), quarter = Math.PI / 2;
+    const base = 1, upper = base + 4, eaves = upper + 4;
+    for (let x = -5; x <= 5; x += 2) for (let z = -5; z <= 5; z += 2) add('stoneFloor', x, base / 2, z);
+    for (const y of [base + 1, base + 3]) {
+      for (const side of [-1, 1]) {
+        for (const x of [-3, 3]) add('stoneWall4', x, y, side * 4.5);
+        for (const z of [-2, 2]) add('stoneWall4', side * 4.5, y, z, quarter);
+        if (side === 1 && y === base + 1) continue; // the door, 2 m wide and high
+        for (const up of [-0.5, 0.5]) add('stoneWall2', 0, y + up, side * 4.5);
+      }
+    }
+    for (const z of [-2, 2]) {
+      for (let y = base + 1; y < eaves + 2; y += 2) add('corePole', 0, y, z); // two posts up to the ridge
+      for (let x = -3; x <= 3; x += 2) add('coreBeam', x, upper - 0.4, z);
+    }
+    for (let x = -3; x <= 3; x += 2) for (let z = -3; z <= 3; z += 2) {
+      if (x !== 3 || z !== -3) add('floor', x, upper - 0.1, z); // the gap is the hatch for stairs
+    }
+    for (const y of [upper + 1, upper + 3]) {
+      for (const x of [-4.9, 4.9]) for (const z of [-4.9, 4.9]) add('corePole', x, y, z);
+      for (let i = -4; i <= 4; i += 2) for (const side of [-1, 1]) {
+        for (const [x, z, turn] of [[i, side * 4.9, 0], [side * 4.9, i, quarter]]) {
+          if (i === 0 && y === upper + 1) add('woodHalf', x, y - 0.5, z, turn); // window above it
+          else add('woodWall', x, y, z, turn);
+        }
+      }
+    }
+    for (const side of [-1, 1]) { // gables; the small triangles left open take 26° wall pieces
+      add('woodWall', 0, eaves + 1, side * 4.9);
+      for (const x of [-2, 2]) add('woodHalf', x, eaves + 0.5, side * 4.9);
+    }
+    for (let z = -4; z <= 4; z += 2) add('coreBeam', 0, eaves + 2.2, z, quarter);
+    for (let z = -5; z <= 5; z += 2) for (const x of [1, 3, 5]) {
+      const y = eaves + 2.7 - x / 2;
+      add('roof', x, y, z, quarter); add('roof', -x, y, z, -quarter);
+    }
+    return list;
+  }
+
+  function buildHouse() {
+    const pieces = houseLayout();
+    return Object.assign({ pieces, broken: solve(pieces), options: null }, totals(pieces));
   }
 
   function touching(a, b) {
@@ -213,5 +263,5 @@
     return Object.assign({ name: String(f.name || 'building'), pieces, broken }, totals(pieces));
   }
 
-  root.ValheimTower = { MATERIALS, KINDS, piece, solve, build, toFile, fromFile };
+  root.ValheimTower = { MATERIALS, KINDS, piece, solve, build, buildHouse, toFile, fromFile };
 })(typeof window === 'undefined' ? globalThis : window);

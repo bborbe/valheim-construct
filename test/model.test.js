@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 require('../model.js');
-const { MATERIALS, KINDS, piece, solve, build, toFile, fromFile } = globalThis.ValheimTower;
+const { MATERIALS, KINDS, piece, solve, build, buildHouse, toFile, fromFile } = globalThis.ValheimTower;
 
 function columnHeight(kind) {
   const h = KINDS[kind].size[1];
@@ -38,6 +38,17 @@ test('the default tower is stable, an all-stone 40 m tower is not', () => {
   assert.equal(tower.broken, 0);
   assert.equal(tower.stoneHeight, 30);
   assert.ok(build({ stoneHeight: 40 }).broken > 0);
+});
+
+test('the house is stable and needs no iron', () => {
+  const house = buildHouse();
+  assert.equal(house.broken, 0);
+  assert.equal(house.cost.Iron, undefined);
+  const base = house.pieces.filter(p => p.kind === 'stoneFloor');
+  const width = Math.max(...base.map(p => p.x + p.hx)) - Math.min(...base.map(p => p.x - p.hx));
+  const walls = house.pieces.filter(p => p.kind === 'stoneWall4' && p.yaw === 0);
+  assert.equal(width, 12);
+  assert.equal(Math.max(...walls.map(p => p.x + p.hx)) - Math.min(...walls.map(p => p.x - p.hx)), 10);
 });
 
 test('a building survives saving and opening', () => {

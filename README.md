@@ -10,7 +10,7 @@ Open `index.html` in a browser (`make open`). No server, install or internet con
 - Drag to turn, wheel to zoom, right-drag to move, hover to see a piece's support value.
 - **Save file** downloads the building. **Open file**, or dropping a file on the page, loads one.
 
-The sliders design round towers only. The file format holds any building.
+Two designs are built in: a house without iron (12x12 m stone base, 10x10 m walls) and a round tower with sliders. The file format holds any building.
 
 ## Building file
 
@@ -48,7 +48,8 @@ Taken from `WearNTear.UpdateSupport` and `GetMaterialProperties` of the installe
 ## Limits
 
 - Pieces are plain boxes, and contact is a 0.1 m tolerance. Not yet checked against a building in the game.
-- No stairs, roofs or uneven ground.
+- No stairs, doors or uneven ground. Roof pieces are drawn sloped, but their support uses the box around them.
+- Stone floors are taken as 1 m thick. Costs of the thatch roof and the 2x1 wood wall are assumptions.
 - Recipe costs come from community databases. The core wood cost of the 2 m log pole and beam is an assumption.
 
 ## Develop
